@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safargo
+spec:
+  replicas: 1 # rides are stored in memory, so keep a single replica
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: safargo }
+  template:
+    metadata:
+      labels: { app: safargo }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: safargo
+          image: ghcr.io/YOUR_GITHUB_USERNAME/safargo:latest
+          ports: [{ containerPort: 3000 }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 3000 }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 3000 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: safargo
+spec:
+  type: LoadBalancer
+  selector: { app: safargo }
+  ports: [{ port: 80, targetPort: 3000 }]
